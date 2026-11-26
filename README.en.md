@@ -2,60 +2,70 @@
 
 [中文](README.md) | English
 
-Client plugin for the DeepSeek Harness (DSH) web UI: **sidebar as an overlay**.
+Sidebar polish for DSH: **the collapsed rail stops consuming layout width** and is
+replaced by a whale button; in narrow viewports DSH's own drawer still owns
+open/close, and this plugin only decorates and mirrors it.
 
-## Use case
+## Behaviour
 
-Built for **VS Code sidebar embeds**: when the `dsh web` shell is embedded into a VS Code sidebar webview via community extensions (e.g. [deepseek-harness-vsc-extension](https://github.com/weinibuliu/deepseek-harness-vsc-extension), [dsh-vscode](https://github.com/Lixxx1/dsh-vscode), [deepseek-harness-for-vscode](https://github.com/skymecode/deepseek-harness-for-vscode)), horizontal width is precious — the native sidebar squeezes away most of the conversation as soon as it opens. With this plugin, the sidebar stays fully collapsed by default and pops up as an overlay **on top of** the conversation when needed; dismiss it and the conversation gets the full width back.
+**Wide viewport (viewport ≥ 768)**
 
-> 💡 **Personally I only recommend using this inside VS Code (or similarly narrow embeds).** In a full-width desktop browser, the native persistent sidebar is usually the better layout and this plugin brings no real benefit.
+- Collapsed: the frame's first grid track is pinned to `0px !important`, the rail
+  column is hidden, and a whale button is inserted into the session header between
+  `More actions` and `Open right sidebar`;
+- Click: prefers the product's own `button[data-sidebar-opener]`, falling back to
+  `ctx.layout.toggleSidebar()`;
+- Expanded: **only our override is removed** (`removeProperty`); the track goes
+  back to whatever the product renders.
 
-## Features
+**Narrow viewport (DSH's native drawer, `frame[data-sidebar-drawer]`)**
 
-- 🐳 **Whale toggle**: a whale icon appears right of "Session log" in the session header; clicking it pops the sidebar out as an overlay (zero layout width), clicking again — or clicking outside — collapses it. If the sidebar is in icon-rail state it first auto-expands to full width. On the home screen (new-session page) where no session header exists, a **floating whale button** in the top-right corner serves as the entry point and yields to the header toggle once you enter a session. While the overlay is open the floating whale hides itself (v0.1.3: its corner sat exactly on top of the product's own collapse toggle inside the revealed sidebar) and returns on close; that collapse toggle's clicks are mapped to closing the overlay itself.
-- ⇄ **Side switch**: a "move sidebar to left/right" row at the bottom of the sidebar controls which side the overlay slides from, styled like the product's bottom rows.
-- 📐 **Fixed-panel adaptation**: once the sidebar column is transform-positioned, `position:fixed` descendants (e.g. Cordis plugin panels) anchor to that column; the plugin rewrites their `left` anchor to an equal `right` when the sidebar sits on the right, and restores it on the left.
-- 🔽 **Select shim**: native `<select>` system dropdowns cannot be clamped by the page, so native dropdowns inside the sidebar are replaced with in-page popups (options synced, `value` + `change` events written back).
-- 🧲 **Popup clamping**: any `role=menu/listbox/tooltip/dialog/alertdialog` popup that would fly past the left/right screen edge is automatically translated back into the viewport.
+- `[data-shell-leading]` is hidden and `--dsh-frame-leading-clearance` is zeroed,
+  so the collapsed drawer takes no width;
+- Open/close, animation, mask and inert stay entirely with DSH.
+
+**Left/right mirror**
+
+- One button in the official `sidebar.footer.action` slot flips the frame's
+  `data-sflip-side="left|right"`;
+- Right mode docks the drawer column to the right, mirrors the border and the slide
+  direction through structural selectors;
+- The choice is stored in `localStorage['dsh.sflip.side']`.
+
+**Read-only diagnostics**: `window.__sflip.dump()` returns
+`{ side, drawer, collapsed, pinned, frameCols, leading, col }` — in-memory only,
+no requests, no files.
+
+## Not in scope
+
+- No drawer reimplementation: `data-sidebar-collapsed`, mask and inert untouched;
+- No legacy overlay engine: no absolute-position takeover, no injected footer rows,
+  no popup clamping, no select shim, no session-log download row (its selector no
+  longer exists in 0.2.2);
+- No credentials, no network.
+
+## Compatibility
+
+- DSH ≥ 0.2.2 (`data-sidebar-drawer` / `data-sidebar-opener` markers).
+- Verified on 0.2.2-rc.5: wide collapse/expand, narrow drawer, left/right mirror,
+  and side memory across reloads.
 
 ## Install
 
-Assuming `DSH_HOME` is `~/.dsh` (the default):
-
-1. Copy this directory into the web profile's node_modules:
-
-   ```bash
-   cp -r dsh-client-sidebar-overlay ~/.dsh/profiles/web/node_modules/
-   ```
-
-2. Edit `~/.dsh/profiles/web/cordis.patch.yml` and add an insert entry:
-
-   ```yaml
-   - insert:
-       - id: ui-sidebar-overlay
-         name: dsh-client-sidebar-overlay
-   ```
-
-3. Restart `dsh web`. The plugin mounts automatically with the profile — no approval needed.
-
-Optionally verify the composition:
-
-```bash
-dsh --profile web --dump-config | grep ui-sidebar-overlay
+```sh
+dsh plugin --profile web add github:quei4r/dsh-client-sidebar-overlay
 ```
 
-## Uninstall
+Reload the page once after installing (browser module); no host restart needed.
 
-1. Remove the `- insert:` block (or the line) from `cordis.patch.yml`;
-2. Delete `~/.dsh/profiles/web/node_modules/dsh-client-sidebar-overlay`;
-3. Restart `dsh web`.
+## Layout
 
-## Files
+```
+client.js          browser half: frame detection, track pin, whale button, mirror CSS, footer button
+index.js           host half: empty (no routes)
+cordis.patch.yml   bundle patch
+```
 
-| File | Purpose |
-|------|---------|
-| `package.json` | Package manifest with the `dsh.client.platform: "web"` declaration |
-| `index.js` | Host-side empty placeholder (required by the loader) |
-| `client.js` | All browser-side logic (`window.__ModuleLoader__` format, depends on `react` from the seed) |
+## License
 
-Compatibility: tested against the web profile of `@deepseek-ai/dsh` 0.1.0-rc.7. If a DSH upgrade changes the product DOM structure or CSS modules, the structural probes in this plugin (frame/sidebarCol locating) may need adjusting.
+MIT
